@@ -13,17 +13,13 @@ Web para consultorios médicos: los pacientes se registran con su DNI y sacan tu
 2. En la consola de Firebase del proyecto:
    - **Authentication → Sign-in method:** habilitar *Correo electrónico/contraseña*.
    - **Firestore Database:** crear la base (modo producción).
-   - **Storage:** habilitarlo (requiere el plan Blaze; el uso de un consultorio suele entrar en la cuota gratuita). Ahí se guardan los documentos de los pacientes.
-3. Publicar las reglas de seguridad (`firestore.rules` y `storage.rules`):
+3. Publicar las reglas de seguridad (`firestore.rules`):
    ```bash
-   firebase deploy --only firestore:rules,storage
+   firebase deploy --only firestore:rules
    ```
-   La primera vez, la consola puede pedir autorizar que las reglas de Storage lean Firestore (para saber el rol del usuario): aceptarlo.
-4. (Opcional) Para que "Descargar" baje el archivo con su nombre en vez de abrirlo en otra pestaña, configurar CORS del bucket con `cors.json`:
-   ```bash
-   gcloud storage buckets update gs://consultorioapp-1738.firebasestorage.app --cors-file=cors.json
-   ```
-5. Levantar en desarrollo: `npm run dev`.
+4. Levantar en desarrollo: `npm run dev`.
+
+Todo funciona en el plan gratuito (Spark): no se usa Firebase Storage, que exige el plan Blaze.
 
 > ⚠️ `.firebaserc` apunta a `consultorioapp-1738`, pero `src/firebase.js` usa la configuración de `consultoriov1`. Tienen que ser el mismo proyecto.
 
@@ -61,7 +57,18 @@ La persona se registra en la web. El admin la busca por DNI en **Turnos**, y en 
 | `medicos/{id}` | `nombre`, `apellido`, `especialidad`, `matricula`, `duracionTurno` (min), `activo`, `horarios: [{dia 0-6, desde, hasta}]`, `ausencias: [{desde, hasta, motivo}]`, `uid` (cuenta vinculada) |
 | `turnos/{id}` | médico, paciente (datos copiados para la agenda), `fecha`, `hora`, `inicio`, `motivo`, `estado` (`reservado` / `atendido` / `ausente` / `cancelado`), `horarioId` |
 | `ocupados/{medicoId_fecha_HHmm}` | `{ medicoId, fecha, hora, turnoId }`. Candado del horario, sin datos personales. |
-| `documentos/{id}` | `pacienteId`, `tipo` (`receta` / `estudio` / `nota` / `otro`), `titulo`, `descripcion`, profesional, quién lo subió, `archivo: { ruta, nombre, nombreOriginal, tipoMime, tamano }`. El archivo está en Storage en `documentos/{pacienteId}/{id}/{archivo}` (PDF o imagen, hasta 10 MB). |
+| `documentos/{id}` | `pacienteId`, `tipo` (`receta` / `estudio` / `nota` / `otro`), `titulo`, `descripcion`, profesional, quién lo subió, `archivo: { nombre, tipoMime, compresion, tamano, tamanoGuardado, partes }`. |
+| `documentos/{id}/partes/{n}` | `{ pacienteId, n, datos }`: el archivo comprimido, partido en trozos binarios de hasta 900 KB. |
+
+### Documentos guardados en Firestore
+
+Para no depender de Firebase Storage (plan pago), los archivos se guardan dentro de Firestore:
+
+1. **Se comprimen en el navegador** (`src/lib/compresion.js`): las imágenes se achican a 2000 px y se pasan a JPEG (suelen quedar 5-10 veces más livianas); los PDF se comprimen con gzip solo si ahorra espacio.
+2. **Se parten en trozos** de 900 KB (Firestore admite documentos de hasta 1 MiB) y se guardan como datos binarios (`Bytes`, sin el 33 % extra de base64), junto con los metadatos en un único batch.
+3. Al ver o descargar, se juntan las partes y se descomprimen.
+
+Límites: hasta 6 archivos por carga; cada uno hasta ~5 MB ya comprimido (PDF de hasta 5 MB, imágenes de hasta 25 MB antes de comprimir). El plan gratuito de Firestore tiene **1 GiB en total** para todos los datos: con recetas en PDF (~200 KB) o fotos comprimidas (~400 KB) entran unos miles de documentos. Si se llena, conviene migrar a Firebase Storage.
 
 **Cómo se evita el doble turno:** al reservar, en una transacción se crea `ocupados/{medicoId_fecha_HHmm}`. Como ese ID es único por horario, una segunda reserva del mismo horario falla. Al cancelar se borra ese documento y el horario vuelve a quedar libre.
 

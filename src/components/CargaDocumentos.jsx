@@ -36,7 +36,7 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
     for (const archivo of lista) {
       const problema = archivoPermitido(archivo);
       if (problema) rechazados.push(`${archivo.name}: ${problema}`);
-      else nuevos.push({ id: ++siguienteId, archivo, tipo: "estudio", titulo: tituloDesdeArchivo(archivo.name), progreso: 0, estado: "pendiente" });
+      else nuevos.push({ id: ++siguienteId, archivo, tipo: "estudio", titulo: tituloDesdeArchivo(archivo.name), etapa: "", estado: "pendiente" });
     }
     const pendientes = items.filter((i) => i.estado !== "ok");
     const lugar = MAX_POR_CARGA - pendientes.length;
@@ -63,25 +63,24 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
     const medico = medicos.find((m) => m.id === medicoId);
     const subidoPor = { uid: usuario.uid, nombre: `${perfil.nombre || ""} ${perfil.apellido || ""}`.trim() || usuario.email };
 
-    const resultados = await Promise.allSettled(
-      pendientes.map(async (item) => {
-        cambiar(item.id, "estado", "subiendo");
-        try {
-          await subirDocumento(
-            { paciente, archivo: item.archivo, tipo: item.tipo, titulo: item.titulo, descripcion, medico, subidoPor },
-            (p) => cambiar(item.id, "progreso", p),
-          );
-          cambiar(item.id, "estado", "ok");
-        } catch (err) {
-          setItems((lista) => lista.map((i) => (i.id === item.id ? { ...i, estado: "error", error: mensajeError(err) } : i)));
-          throw err;
-        }
-      }),
-    );
+    // De a uno: comprimir varias fotos grandes a la vez puede trabar el navegador.
+    let ok = 0;
+    for (const item of pendientes) {
+      cambiar(item.id, "estado", "subiendo");
+      try {
+        await subirDocumento(
+          { paciente, archivo: item.archivo, tipo: item.tipo, titulo: item.titulo, descripcion, medico, subidoPor },
+          (etapa) => cambiar(item.id, "etapa", etapa),
+        );
+        cambiar(item.id, "estado", "ok");
+        ok++;
+      } catch (err) {
+        setItems((lista) => lista.map((i) => (i.id === item.id ? { ...i, estado: "error", error: mensajeError(err) } : i)));
+      }
+    }
 
     setSubiendo(false);
-    const ok = resultados.filter((r) => r.status === "fulfilled").length;
-    const fallidos = resultados.length - ok;
+    const fallidos = pendientes.length - ok;
     if (ok) onCargados?.();
     if (fallidos) {
       setError(`${fallidos} archivo(s) no se pudieron subir. Revisalos y volvé a intentar.`);
@@ -120,7 +119,9 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
           onChange={(e) => agregar([...e.target.files])}
         />
         <strong>{lleno ? `Máximo ${MAX_POR_CARGA} archivos por carga` : "Elegí o arrastrá archivos"}</strong>
-        <span className="chico tenue">PDF o imágenes · hasta 10 MB cada uno · {pendientes.length}/{MAX_POR_CARGA}</span>
+        <span className="chico tenue">
+          PDF (hasta 5 MB) o imágenes (se comprimen solas) · {pendientes.length}/{MAX_POR_CARGA}
+        </span>
       </label>
 
       {pendientes.length > 0 && (
@@ -150,7 +151,10 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
                   required
                 />
                 {item.estado === "subiendo" ? (
-                  <progress max="100" value={item.progreso} aria-label="Progreso de subida" />
+                  <span className="chico tenue etapa-subida">
+                    <progress aria-label="Subiendo" />
+                    {item.etapa === "comprimiendo" ? "Comprimiendo…" : "Guardando…"}
+                  </span>
                 ) : (
                   <button type="button" className="boton-link peligro chico" onClick={() => quitar(item.id)} disabled={subiendo}>
                     Quitar

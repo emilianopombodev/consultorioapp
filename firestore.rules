@@ -84,7 +84,7 @@ service cloud.firestore {
         && getAfter(ruta('turnos', request.resource.data.turnoId)).data.horarioId == horarioId
         && getAfter(ruta('turnos', request.resource.data.turnoId)).data.pacienteId == request.auth.uid;
 
-      // Se libera al cancelar: lo puede hacer el paciente del turno, su médico o el admin.
+      // Se libera al cancelar: lo puede hacer el paciente del turno, su médico, secretaría o el admin.
       allow delete: if logueado() && (
         esStaff()
         || get(ruta('turnos', resource.data.turnoId)).data.pacienteId == request.auth.uid
@@ -135,8 +135,9 @@ service cloud.firestore {
     }
 
     // ---------- Documentos del paciente ----------
-    // documentos/{id} -> metadatos; el archivo está en Storage en documentos/{pacienteId}/{id}/{archivo}.
+    // documentos/{id} -> metadatos; documentos/{id}/partes/{n} -> el archivo comprimido en trozos binarios.
     // Los carga la secretaría o el admin; el paciente solo los ve y descarga.
+    // Los límites (6 partes de 900.000 bytes) deben coincidir con services/documentos.js.
     match /documentos/{docId} {
       allow read: if logueado() && (resource.data.pacienteId == request.auth.uid || esStaff());
 
@@ -147,11 +148,29 @@ service cloud.firestore {
         && request.resource.data.titulo is string
         && request.resource.data.titulo.size() > 0
         && request.resource.data.titulo.size() <= 120
-        && request.resource.data.archivo.ruta
-             == 'documentos/' + request.resource.data.pacienteId + '/' + docId + '/' + request.resource.data.archivo.nombre;
+        && request.resource.data.archivo.partes is int
+        && request.resource.data.archivo.partes >= 1
+        && request.resource.data.archivo.partes <= 6;
 
       allow update: if esStaff() && soloCambia(['titulo', 'tipo', 'descripcion']);
       allow delete: if esStaff();
+
+      match /partes/{n} {
+        allow get: if logueado() && (resource.data.pacienteId == request.auth.uid || esStaff());
+        allow list: if false;
+
+        // Se crean junto con el documento (mismo batch) y deben pertenecer al mismo paciente.
+        allow create: if esStaff()
+          && request.resource.data.datos is bytes
+          && request.resource.data.datos.size() <= 900000
+          && request.resource.data.n is int
+          && n == string(request.resource.data.n)
+          && request.resource.data.n < getAfter(/databases/$(database)/documents/documentos/$(docId)).data.archivo.partes
+          && request.resource.data.pacienteId == getAfter(/databases/$(database)/documents/documentos/$(docId)).data.pacienteId;
+
+        allow update: if false;
+        allow delete: if esStaff();
+      }
     }
   }
 }
