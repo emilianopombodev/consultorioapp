@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Reglas de Cloud Storage. Los archivos de pacientes viven en
+// documentos/{pacienteId}/{docId}/{archivo} y sus metadatos en Firestore (colección `documentos`).
+// Publicar con: firebase deploy --only storage
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function rol() {
+      return firestore.get(/databases/(default)/documents/usuarios/$(request.auth.uid)).data.rol;
+    }
+
+    function esStaff() {
+      return request.auth != null && rol() in ['admin', 'secretario'];
+    }
+
+    match /documentos/{pacienteId}/{docId}/{archivo} {
+      allow read: if request.auth != null && (request.auth.uid == pacienteId || esStaff());
+
+      // Solo PDF o imágenes, de hasta 10 MB (debe coincidir con TAMANO_MAXIMO en services/documentos.js).
+      allow create: if esStaff()
+        && request.resource.size <= 10 * 1024 * 1024
+        && (request.resource.contentType == 'application/pdf'
+            || request.resource.contentType.matches('image/.*'));
+
+      allow update: if false;
+      allow delete: if esStaff();
+    }
+
+    match /{todo=**} {
+      allow read, write: if false;
+    }
+  }
+}

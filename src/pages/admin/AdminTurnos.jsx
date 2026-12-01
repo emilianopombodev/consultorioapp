@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
-import EstadoTurno from "../../components/EstadoTurno";
+import { useEffect, useRef, useState } from "react";
+import FichaPaciente from "../../components/FichaPaciente";
 import SelectorDia from "../../components/SelectorDia";
 import TablaTurnos from "../../components/TablaTurnos";
 import { useAuth } from "../../context/auth";
 import { mensajeError } from "../../lib/errores";
-import { aISO, formatearFecha } from "../../lib/fechas";
+import { aISO } from "../../lib/fechas";
 import { listarMedicos } from "../../services/medicos";
-import { cambiarEstado, turnosDelDia, turnosDelPaciente } from "../../services/turnos";
+import { cambiarEstado, turnosDelDia } from "../../services/turnos";
 import { buscarUsuarioPorDni } from "../../services/usuarios";
 
+/** Turnos del día y fichas de pacientes. La usan el admin y la secretaría. */
 export default function AdminTurnos() {
   const { usuario } = useAuth();
   const [fecha, setFecha] = useState(() => aISO(new Date()));
@@ -19,7 +20,9 @@ export default function AdminTurnos() {
   const [error, setError] = useState("");
 
   const [dniBuscado, setDniBuscado] = useState("");
-  const [paciente, setPaciente] = useState(undefined); // undefined: sin buscar, null: no encontrado
+  const [noEncontrado, setNoEncontrado] = useState(false);
+  const [fichaId, setFichaId] = useState("");
+  const refFicha = useRef(null);
 
   useEffect(() => {
     listarMedicos().then(setMedicos).catch((e) => setError(mensajeError(e)));
@@ -38,24 +41,33 @@ export default function AdminTurnos() {
 
   const turnos = resultado?.clave === clave ? resultado.turnos : null;
 
+  function abrirFicha(id) {
+    setFichaId(id);
+    setNoEncontrado(false);
+    requestAnimationFrame(() => refFicha.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   async function onCambiarEstado(turno, estado) {
     if (estado === "cancelado" && !window.confirm(`¿Cancelar el turno de ${turno.pacienteNombre}?`)) return;
     setError("");
     try {
       await cambiarEstado(turno, estado, usuario.uid);
       setRecargar((n) => n + 1);
-      if (paciente) buscar();
     } catch (e) {
       setError(mensajeError(e));
     }
   }
 
   async function buscar(e) {
-    e?.preventDefault();
+    e.preventDefault();
     setError("");
     try {
       const encontrado = await buscarUsuarioPorDni(dniBuscado);
-      setPaciente(encontrado ? { ...encontrado, turnos: await turnosDelPaciente(encontrado.id) } : null);
+      if (encontrado) abrirFicha(encontrado.id);
+      else {
+        setFichaId("");
+        setNoEncontrado(true);
+      }
     } catch (err) {
       setError(mensajeError(err));
     }
@@ -77,7 +89,12 @@ export default function AdminTurnos() {
           </select>
         </div>
         {!turnos ? <p className="cargando">Cargando…</p> : (
-          <TablaTurnos turnos={turnos} onCambiarEstado={onCambiarEstado} mostrarMedico />
+          <TablaTurnos
+            turnos={turnos}
+            onCambiarEstado={onCambiarEstado}
+            onVerPaciente={(t) => abrirFicha(t.pacienteId)}
+            mostrarMedico
+          />
         )}
       </section>
 
@@ -87,37 +104,14 @@ export default function AdminTurnos() {
           <input value={dniBuscado} onChange={(e) => setDniBuscado(e.target.value)} placeholder="DNI sin puntos" inputMode="numeric" required />
           <button className="boton">Buscar</button>
         </form>
-        {paciente === null && <p className="vacio">No hay ningún paciente registrado con ese DNI.</p>}
-        {paciente && (
-          <div className="ficha">
-            <p>
-              <strong>{paciente.apellido}, {paciente.nombre}</strong> · DNI {paciente.dni} · <span className="tenue">rol: {paciente.rol}</span>
-              <br />
-              {paciente.email} · {paciente.telefono}
-              {paciente.fechaNacimiento && <> · Nac. {formatearFecha(paciente.fechaNacimiento, { day: "2-digit", month: "2-digit", year: "numeric" })}</>}
-              <br />
-              {paciente.obraSocial || "Particular"} {paciente.nroAfiliado && `· Afiliado ${paciente.nroAfiliado}`}
-            </p>
-            {paciente.turnos.length === 0 ? (
-              <p className="vacio">No tiene turnos.</p>
-            ) : (
-              <table className="tabla">
-                <thead><tr><th>Fecha</th><th>Hora</th><th>Profesional</th><th>Estado</th></tr></thead>
-                <tbody>
-                  {[...paciente.turnos].reverse().map((t) => (
-                    <tr key={t.id}>
-                      <td>{formatearFecha(t.fecha, { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
-                      <td>{t.hora}</td>
-                      <td>{t.medicoNombre}</td>
-                      <td><EstadoTurno estado={t.estado} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
+        {noEncontrado && <p className="vacio">No hay ningún paciente registrado con ese DNI.</p>}
       </section>
+
+      <div ref={refFicha}>
+        {fichaId && (
+          <FichaPaciente key={fichaId} pacienteId={fichaId} medicos={medicos} version={recargar} onCerrar={() => setFichaId("")} />
+        )}
+      </div>
     </>
   );
 }

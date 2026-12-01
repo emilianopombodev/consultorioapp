@@ -67,3 +67,21 @@ export async function buscarUsuarioPorDni(dni) {
   const snap = await getDoc(doc(db, "usuarios", snapDni.data().uid));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
+
+/** Perfil de un usuario por su uid (para secretaría y admin). Devuelve null si no existe. */
+export async function obtenerUsuario(uid) {
+  const snap = await getDoc(doc(db, "usuarios", uid));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
+ * Roles que el admin asigna a mano desde la ficha. El rol "medico" no está acá:
+ * se asigna al vincular la cuenta desde la pantalla de Profesionales.
+ */
+export const ROLES_ASIGNABLES = {
+  paciente: "Paciente",
+  secretario: "Secretario/a",
+  admin: "Administrador/a",
+};
+
+export const cambiarRol = (uid, rol) => updateDoc(doc(db, "usuarios", uid), { rol });

@@ -557,3 +557,577 @@ input:disabled {
     font-size: 1.75rem;
   }
 }
+
+/* ---------- Pantalla de acceso (login / registro) ---------- */
+.acceso {
+  --ancho-form: 400px;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  min-height: 100vh;
+  background: var(--color-superficie);
+}
+
+.acceso.amplio {
+  --ancho-form: 620px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.acceso-columna {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+}
+
+.acceso-contenido {
+  width: 100%;
+  max-width: var(--ancho-form);
+  display: flex;
+  flex-direction: column;
+}
+
+.acceso-marca {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  color: var(--color-texto);
+  text-decoration: none;
+  margin-bottom: clamp(2rem, 9vh, 5.5rem);
+}
+
+.acceso-logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 4px dotted var(--color-primario);
+  padding: 4px;
+  background: var(--color-primario) content-box;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.acceso-logo.mini {
+  width: 20px;
+  height: 20px;
+  font-size: 0.85rem;
+  border: none;
+  padding: 0;
+}
+
+.acceso-marca-nombre {
+  display: block;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.acceso-marca-rubro {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--color-tenue);
+}
+
+.acceso-titulo h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.acceso-titulo p {
+  margin: 0.1rem 0 1.75rem;
+  font-size: 1.15rem;
+  color: var(--color-texto);
+}
+
+.acceso-form .boton.grande {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.acceso-form label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-tenue);
+}
+
+.acceso-form input {
+  font-size: 1rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.acceso-enlaces {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 0.925rem;
+}
+
+.acceso-enlaces a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.acceso-enlaces .boton-link {
+  color: var(--color-tenue);
+  font-size: 0.875rem;
+}
+
+.acceso-pie {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  margin-top: auto;
+  padding-top: 2.5rem;
+  font-size: 0.85rem;
+  color: var(--color-tenue);
+  text-align: center;
+}
+
+.acceso-pie strong {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
+.acceso-version {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.acceso-cargando {
+  margin: auto;
+}
+
+/* Panel informativo */
+.acceso-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 2rem;
+  background:
+    radial-gradient(circle at 85% 10%, rgb(255 255 255 / 0.12), transparent 40%),
+    linear-gradient(160deg, var(--color-primario) 0%, #0b4f4a 100%);
+  color: #fff;
+}
+
+.acceso-info-interno {
+  max-width: 520px;
+}
+
+.acceso-info-titulo {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.acceso-pasos {
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.acceso-pasos li {
+  counter-increment: paso;
+  position: relative;
+  padding-left: 2.5rem;
+  min-height: 28px;
+  font-size: 1.05rem;
+  color: rgb(255 255 255 / 0.88);
+}
+
+.acceso-pasos li::before {
+  content: counter(paso);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--color-primario-oscuro);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.acceso-pasos strong,
+.acceso-notas strong {
+  color: #fff;
+}
+
+.acceso-info-subtitulo {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.acceso-notas {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.925rem;
+  color: rgb(255 255 255 / 0.78);
+}
+
+/* Teléfono ilustrativo */
+.telefono {
+  width: 190px;
+  margin: 0 auto 2.25rem;
+  padding: 10px;
+  border-radius: 30px;
+  background: #111827;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5), inset 0 0 0 2px #374151;
+  transform: rotate(-6deg);
+}
+
+.telefono-pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 340px;
+  padding: 26px 14px 14px;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--color-texto);
+  font-size: 0.7rem;
+}
+
+.telefono-marca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.telefono-titulo {
+  margin-top: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+.telefono-dias {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.telefono-dias span {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--color-fondo);
+  font-weight: 600;
+}
+
+.telefono-dias .activo,
+.telefono-horario.activo {
+  background: var(--color-primario);
+  color: #fff;
+  border-color: var(--color-primario);
+}
+
+.telefono-horario {
+  padding: 6px 8px;
+  border: 1px solid var(--color-borde);
+  border-radius: 6px;
+}
+
+.telefono-boton {
+  margin-top: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-primario);
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .acceso,
+  .acceso.amplio {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .acceso-columna {
+    padding: 2rem 1rem 2.5rem;
+  }
+
+  .acceso-marca {
+    margin-bottom: 2rem;
+  }
+
+  .acceso-logo {
+    width: 52px;
+    height: 52px;
+    font-size: 1.8rem;
+  }
+
+  .acceso-marca-nombre {
+    font-size: 1.75rem;
+  }
+
+
+  .acceso-info {
+    padding: 2.5rem 1rem 3rem;
+  }
+
+  .telefono {
+    display: none;
+  }
+}
+
+/* ---------- Ficha del paciente (secretaría / admin) ---------- */
+.ficha-paciente h2 {
+  margin: 0;
+}
+
+.datos-paciente {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+}
+
+.datos-paciente dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-tenue);
+}
+
+.datos-paciente dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.datos-paciente .dato-destacado dd {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.rol-usuario {
+  margin-bottom: 0.5rem;
+}
+
+.ficha-subtitulo {
+  margin: 1.75rem 0 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-borde);
+  font-size: 1.05rem;
+}
+
+.ficha-documentos {
+  margin-top: 1.25rem;
+}
+
+/* ---------- Documentos ---------- */
+.carga-documentos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.zona-archivos {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 1.4rem 1rem;
+  border: 2px dashed var(--color-borde);
+  border-radius: var(--radio);
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-primario-oscuro);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.zona-archivos:hover,
+.zona-archivos.arrastrando {
+  border-color: var(--color-primario);
+  background: var(--color-primario-suave);
+}
+
+.zona-archivos.deshabilitada {
+  cursor: not-allowed;
+  opacity: 0.6;
+  background: var(--color-fondo);
+}
+
+.zona-archivos input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.archivos-a-subir {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.archivo-a-subir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px minmax(0, 1.4fr) 90px;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+}
+
+.archivo-a-subir.estado-error {
+  border-color: var(--color-peligro);
+  background: var(--color-peligro-suave);
+}
+
+.archivo-nombre {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.archivo-a-subir progress {
+  width: 100%;
+  accent-color: var(--color-primario);
+}
+
+.texto-error {
+  color: var(--color-peligro);
+}
+
+.filtro-documentos {
+  margin-bottom: 0.75rem;
+}
+
+.filtro-documentos .opcion {
+  font-size: 0.875rem;
+  padding: 0.3rem 0.7rem;
+}
+
+.documentos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.documento {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.documento:last-child {
+  border-bottom: none;
+}
+
+.documento-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.documento-icono {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.etiqueta {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.tipo-receta {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.tipo-estudio {
+  background: var(--color-primario-suave);
+  color: var(--color-primario-oscuro);
+}
+
+.tipo-nota {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tipo-otro {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+@media (max-width: 700px) {
+  .archivo-a-subir {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .archivo-nombre {
+    grid-column: 1 / -1;
+  }
+
+  .archivo-a-subir input {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .documento {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .documento .acciones-fila {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}

@@ -4,14 +4,21 @@ import { cerrarSesion } from "../services/usuarios";
 
 const ENLACES = {
   paciente: [
+    ["/profesionales", "Profesionales"],
     ["/turnos/nuevo", "Sacar turno"],
     ["/mis-turnos", "Mis turnos"],
+    ["/mis-documentos", "Mis documentos"],
     ["/perfil", "Mi perfil"],
   ],
   medico: [
     ["/agenda", "Mi agenda"],
     ["/turnos/nuevo", "Sacar turno"],
     ["/mis-turnos", "Mis turnos"],
+    ["/mis-documentos", "Mis documentos"],
+    ["/perfil", "Mi perfil"],
+  ],
+  secretario: [
+    ["/admin/turnos", "Turnos y pacientes"],
     ["/perfil", "Mi perfil"],
   ],
   admin: [
@@ -48,6 +55,7 @@ export default function Layout() {
               </>
             ) : (
               <>
+                <NavLink to="/profesionales">Profesionales</NavLink>
                 <NavLink to="/login">Ingresar</NavLink>
                 <NavLink to="/registro" className="boton chico">Crear cuenta</NavLink>
               </>

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import PantallaAcceso from "../components/PantallaAcceso";
 import { useAuth } from "../context/auth";
 import { mensajeError } from "../lib/errores";
 import { iniciarSesion, recuperarContrasena } from "../services/usuarios";
 
 export default function Login() {
-  const { usuario, perfil } = useAuth();
+  const { usuario, perfil, cargando } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,10 +45,12 @@ export default function Login() {
     }
   }
 
+  // Mientras se resuelve la sesión guardada no mostramos el formulario (evita un parpadeo antes de ir al panel).
+  if (cargando && !enviando) return <p className="cargando acceso-cargando">Cargando…</p>;
+
   return (
-    <div className="tarjeta angosta">
-      <h1>Ingresar</h1>
-      <form onSubmit={enviar} className="formulario">
+    <PantallaAcceso titulo="Turnos" subtitulo="Sistema de reservas de turnos online">
+      <form onSubmit={enviar} className="formulario acceso-form">
         <label>
           Email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
@@ -58,10 +61,12 @@ export default function Login() {
         </label>
         {error && <p className="alerta error">{error}</p>}
         {aviso && <p className="alerta ok">{aviso}</p>}
-        <button className="boton" disabled={enviando}>{enviando ? "Ingresando…" : "Ingresar"}</button>
-        <button type="button" className="boton-link" onClick={olvide}>Olvidé mi contraseña</button>
+        <button className="boton grande" disabled={enviando}>{enviando ? "Ingresando…" : "Ingresar"}</button>
+        <div className="acceso-enlaces">
+          <Link to="/registro">Registrarse</Link>
+          <button type="button" className="boton-link" onClick={olvide}>Olvidé mi contraseña</button>
+        </div>
       </form>
-      <p className="ayuda">¿No tenés cuenta? <Link to="/registro">Registrate con tu DNI</Link></p>
-    </div>
+    </PantallaAcceso>
   );
 }

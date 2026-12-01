@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Reglas de seguridad de Firestore para la app de turnos.
-// Roles (campo `rol` en usuarios/{uid}): "paciente" | "medico" | "admin".
+// Roles (campo `rol` en usuarios/{uid}): "paciente" | "medico" | "secretario" | "admin".
 // Publicar con: firebase deploy --only firestore:rules
 
 service cloud.firestore {
@@ -23,13 +23,22 @@ service cloud.firestore {
       return logueado() && exists(ruta('usuarios', request.auth.uid)) && miUsuario().rol == 'admin';
     }
 
+    function esSecretario() {
+      return logueado() && exists(ruta('usuarios', request.auth.uid)) && miUsuario().rol == 'secretario';
+    }
+
+    // Personal administrativo: ve todos los turnos, las fichas de pacientes y gestiona sus documentos.
+    function esStaff() {
+      return esAdmin() || esSecretario();
+    }
+
     function soloCambia(campos) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
     }
 
     // ---------- Usuarios ----------
     match /usuarios/{uid} {
-      allow read: if logueado() && (request.auth.uid == uid || esAdmin());
+      allow read: if logueado() && (request.auth.uid == uid || esStaff());
 
       // Solo uno mismo, siempre como paciente y con DNI de 7-8 dígitos.
       allow create: if logueado() && request.auth.uid == uid
@@ -77,7 +86,7 @@ service cloud.firestore {
 
       // Se libera al cancelar: lo puede hacer el paciente del turno, su médico o el admin.
       allow delete: if logueado() && (
-        esAdmin()
+        esStaff()
         || get(ruta('turnos', resource.data.turnoId)).data.pacienteId == request.auth.uid
         || get(ruta('turnos', resource.data.turnoId)).data.medicoUid == request.auth.uid
       );
@@ -90,7 +99,7 @@ service cloud.firestore {
       allow read: if logueado() && (
         resource.data.pacienteId == request.auth.uid
         || resource.data.medicoUid == request.auth.uid
-        || esAdmin()
+        || esStaff()
       );
 
       allow create: if logueado()
@@ -109,6 +118,11 @@ service cloud.firestore {
             && resource.data.estado != 'cancelado'
             && request.resource.data.estado in ['atendido', 'ausente', 'cancelado']
             && soloCambia(['estado', 'canceladoEn', 'canceladoPor']))
+        // Secretaría: lo mismo que el médico, pero en cualquier turno.
+        || (esSecretario()
+            && resource.data.estado != 'cancelado'
+            && request.resource.data.estado in ['atendido', 'ausente', 'cancelado']
+            && soloCambia(['estado', 'canceladoEn', 'canceladoPor']))
         // El paciente solo cancela, con al menos 2 h de anticipación (ver HORAS_MIN_CANCELACION).
         || (resource.data.pacienteId == request.auth.uid
             && resource.data.estado == 'reservado'
@@ -118,6 +132,26 @@ service cloud.firestore {
       );
 
       allow delete: if esAdmin();
+    }
+
+    // ---------- Documentos del paciente ----------
+    // documentos/{id} -> metadatos; el archivo está en Storage en documentos/{pacienteId}/{id}/{archivo}.
+    // Los carga la secretaría o el admin; el paciente solo los ve y descarga.
+    match /documentos/{docId} {
+      allow read: if logueado() && (resource.data.pacienteId == request.auth.uid || esStaff());
+
+      allow create: if esStaff()
+        && request.resource.data.subidoPor == request.auth.uid
+        && request.resource.data.pacienteId is string
+        && request.resource.data.tipo in ['receta', 'estudio', 'nota', 'otro']
+        && request.resource.data.titulo is string
+        && request.resource.data.titulo.size() > 0
+        && request.resource.data.titulo.size() <= 120
+        && request.resource.data.archivo.ruta
+             == 'documentos/' + request.resource.data.pacienteId + '/' + docId + '/' + request.resource.data.archivo.nombre;
+
+      allow update: if esStaff() && soloCambia(['titulo', 'tipo', 'descripcion']);
+      allow delete: if esStaff();
     }
   }
 }

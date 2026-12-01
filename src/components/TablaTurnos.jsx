@@ -1,7 +1,7 @@
 import EstadoTurno from "./EstadoTurno";
 
 /** Tabla de turnos de un día, usada en la agenda del médico y en el panel del admin. */
-export default function TablaTurnos({ turnos, onCambiarEstado, mostrarMedico = false }) {
+export default function TablaTurnos({ turnos, onCambiarEstado, onVerPaciente, mostrarMedico = false }) {
   if (turnos.length === 0) return <p className="vacio">No hay turnos para este día.</p>;
 
   return (
@@ -32,6 +32,9 @@ export default function TablaTurnos({ turnos, onCambiarEstado, mostrarMedico = f
             <td className="chico">{t.motivo}</td>
             <td><EstadoTurno estado={t.estado} /></td>
             <td className="acciones-fila">
+              {onVerPaciente && (
+                <button className="boton-link chico" onClick={() => onVerPaciente(t)}>Ficha</button>
+              )}
               {t.estado !== "cancelado" && (
                 <>
                   {t.estado !== "atendido" && (

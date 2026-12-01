@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import PantallaAcceso from "../components/PantallaAcceso";
 import { useAuth } from "../context/auth";
 import { mensajeError } from "../lib/errores";
 import { dniValido, registrarPaciente } from "../services/usuarios";
@@ -42,10 +43,8 @@ export default function Registro() {
   }
 
   return (
-    <div className="tarjeta media">
-      <h1>Crear cuenta</h1>
-      <p className="tenue">Con tu cuenta vas a poder sacar y administrar tus turnos.</p>
-      <form onSubmit={enviar} className="formulario columnas">
+    <PantallaAcceso amplio titulo="Crear cuenta" subtitulo="Con tu cuenta vas a poder sacar y administrar tus turnos.">
+      <form onSubmit={enviar} className="formulario columnas acceso-form">
         <label>
           Nombre
           <input name="nombre" value={datos.nombre} onChange={cambiar} required autoComplete="given-name" />
@@ -87,9 +86,11 @@ export default function Registro() {
           <input type="password" name="password2" value={datos.password2} onChange={cambiar} required minLength={6} autoComplete="new-password" />
         </label>
         {error && <p className="alerta error completo">{error}</p>}
-        <button className="boton completo" disabled={enviando}>{enviando ? "Creando cuenta…" : "Crear cuenta"}</button>
+        <button className="boton grande completo" disabled={enviando}>{enviando ? "Creando cuenta…" : "Crear cuenta"}</button>
+        <p className="acceso-enlaces completo">
+          <span className="tenue">¿Ya tenés cuenta?</span> <Link to="/login">Ingresá</Link>
+        </p>
       </form>
-      <p className="ayuda">¿Ya tenés cuenta? <Link to="/login">Ingresá</Link></p>
-    </div>
+    </PantallaAcceso>
   );
 }
