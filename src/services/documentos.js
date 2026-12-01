@@ -1,5 +1,5 @@
 import { Bytes, collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
 import { comprimirArchivo, descomprimirGzip } from "../lib/compresion";
 
 /*
@@ -106,6 +106,25 @@ export async function subirDocumento({ paciente, archivo, tipo, titulo, descripc
 
   await batch.commit();
   return refDoc.id;
+}
+
+/** URL del Google Apps Script que envía el documento por email (ver .env.local). */
+const URL_EMAIL = import.meta.env.VITE_URL_EMAIL;
+
+export const envioPorEmailActivo = Boolean(URL_EMAIL);
+
+/**
+ * Pide al Apps Script que le mande el documento por email al paciente, adjunto.
+ * El script lee Firestore con la sesión del usuario (respeta las reglas) y envía
+ * desde el Gmail del consultorio, una sola vez por documento.
+ */
+export async function enviarDocumentoPorEmail(documentoId) {
+  if (!URL_EMAIL) return;
+  const idToken = await auth.currentUser.getIdToken();
+  // Cuerpo como texto plano: así el navegador no hace la consulta previa CORS, que Apps Script no admite.
+  const respuesta = await fetch(URL_EMAIL, { method: "POST", body: JSON.stringify({ idToken, documentoId }) });
+  const resultado = await respuesta.json().catch(() => ({ ok: false, error: "Respuesta inválida del servicio de email." }));
+  if (!resultado.ok) throw new Error(resultado.error || "No se pudo enviar el email.");
 }
 
 /** Todos los documentos de un paciente (solo metadatos), del más nuevo al más viejo. */

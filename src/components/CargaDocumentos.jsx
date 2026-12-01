@@ -6,6 +6,8 @@ import {
   MAX_POR_CARGA,
   TIPOS_DOCUMENTO,
   archivoPermitido,
+  enviarDocumentoPorEmail,
+  envioPorEmailActivo,
   formatearTamano,
   subirDocumento,
   tituloDesdeArchivo,
@@ -65,14 +67,16 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
 
     // De a uno: comprimir varias fotos grandes a la vez puede trabar el navegador.
     let ok = 0;
+    const subidos = [];
     for (const item of pendientes) {
       cambiar(item.id, "estado", "subiendo");
       try {
-        await subirDocumento(
+        const documentoId = await subirDocumento(
           { paciente, archivo: item.archivo, tipo: item.tipo, titulo: item.titulo, descripcion, medico, subidoPor },
           (etapa) => cambiar(item.id, "etapa", etapa),
         );
         cambiar(item.id, "estado", "ok");
+        subidos.push(documentoId);
         ok++;
       } catch (err) {
         setItems((lista) => lista.map((i) => (i.id === item.id ? { ...i, estado: "error", error: mensajeError(err) } : i)));
@@ -86,9 +90,26 @@ export default function CargaDocumentos({ paciente, medicos, onCargados }) {
       setError(`${fallidos} archivo(s) no se pudieron subir. Revisalos y volvé a intentar.`);
       setItems((lista) => lista.filter((i) => i.estado !== "ok"));
     } else {
-      setAviso(`Se cargaron ${ok} documento(s) a ${paciente.nombre} ${paciente.apellido}.`);
       setItems([]);
       setDescripcion("");
+    }
+    if (ok) await enviarPorEmail(subidos, ok);
+  }
+
+  /** Envía por email los documentos ya guardados. Si falla, quedan igual en "Mis documentos". */
+  async function enviarPorEmail(ids, cantidad) {
+    const cargados = `Se cargaron ${cantidad} documento(s) a ${paciente.nombre} ${paciente.apellido}.`;
+    if (!envioPorEmailActivo) return setAviso(cargados);
+
+    setAviso(`${cargados} Enviando por email…`);
+    const resultados = await Promise.allSettled(ids.map((id) => enviarDocumentoPorEmail(id)));
+    const fallidos = resultados.filter((r) => r.status === "rejected");
+    if (fallidos.length === 0) {
+      setAviso(`${cargados} También se enviaron a ${paciente.email || "su email"}.`);
+    } else {
+      setAviso(cargados);
+      const problema = `No se pudo enviar por email ${fallidos.length} documento(s): ${mensajeError(fallidos[0].reason)} El paciente igual los ve en "Mis documentos".`;
+      setError((anterior) => (anterior ? `${anterior} ${problema}` : problema));
     }
   }
 
