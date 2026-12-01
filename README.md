@@ -1,16 +1,83 @@
-# React + Vite
+# Consultorio — Turnos online
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web para consultorios médicos: los pacientes se registran con su DNI y sacan turnos con los profesionales de la cartera. Los médicos ven su agenda y el consultorio (admin) administra profesionales, horarios y turnos.
 
-Currently, two official plugins are available:
+**Stack:** React 19 + Vite + React Router, Firebase Authentication (email y contraseña), Cloud Firestore y Firebase Hosting.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Puesta en marcha
 
-## React Compiler
+1. Instalar dependencias (se agregaron `firebase` y `react-router-dom`):
+   ```bash
+   npm install
+   ```
+2. En la consola de Firebase del proyecto:
+   - **Authentication → Sign-in method:** habilitar *Correo electrónico/contraseña*.
+   - **Firestore Database:** crear la base (modo producción).
+3. Publicar las reglas de seguridad (`firestore.rules`):
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
+4. Levantar en desarrollo: `npm run dev`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+> ⚠️ `.firebaserc` apunta a `consultorioapp-1738`, pero `src/firebase.js` usa la configuración de `consultoriov1`. Tienen que ser el mismo proyecto.
 
-## Expanding the ESLint configuration
+### Crear el primer administrador
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. Registrarse normalmente desde la web.
+2. En la consola de Firebase → Firestore → `usuarios/{uid}` de esa cuenta, cambiar `rol` de `"paciente"` a `"admin"`.
+
+Desde ahí, el admin carga los profesionales en **Médicos**.
+
+### Dar acceso a un médico
+
+El médico se registra en la web como cualquier paciente. Después, el admin edita al profesional y completa **"DNI de su cuenta de usuario"**. Eso vincula la cuenta y le asigna el rol `medico`, con lo que ve **Mi agenda**.
+
+## Roles y pantallas
+
+| Rol | Pantallas |
+|---|---|
+| Público | Inicio (cartera de profesionales), Ingresar, Crear cuenta |
+| Paciente | Sacar turno, Mis turnos (con cancelación), Mi perfil |
+| Médico | Mi agenda (por día; marcar atendido / ausente / cancelar), y también puede sacar turnos como paciente |
+| Admin | Turnos del día (todos los profesionales), búsqueda de paciente por DNI, alta y edición de profesionales, horarios y ausencias |
+
+## Modelo de datos (Firestore)
+
+| Colección | Contenido |
+|---|---|
+| `usuarios/{uid}` | `dni`, `nombre`, `apellido`, `fechaNacimiento`, `telefono`, `email`, `obraSocial`, `nroAfiliado`, `rol` |
+| `dnis/{dni}` | `{ uid }`. Garantiza que el DNI sea único. |
+| `medicos/{id}` | `nombre`, `apellido`, `especialidad`, `matricula`, `duracionTurno` (min), `activo`, `horarios: [{dia 0-6, desde, hasta}]`, `ausencias: [{desde, hasta, motivo}]`, `uid` (cuenta vinculada) |
+| `turnos/{id}` | médico, paciente (datos copiados para la agenda), `fecha`, `hora`, `inicio`, `motivo`, `estado` (`reservado` / `atendido` / `ausente` / `cancelado`), `horarioId` |
+| `ocupados/{medicoId_fecha_HHmm}` | `{ medicoId, fecha, hora, turnoId }`. Candado del horario, sin datos personales. |
+
+**Cómo se evita el doble turno:** al reservar, en una transacción se crea `ocupados/{medicoId_fecha_HHmm}`. Como ese ID es único por horario, una segunda reserva del mismo horario falla. Al cancelar se borra ese documento y el horario vuelve a quedar libre.
+
+Los horarios libres se calculan en el navegador con los horarios del médico, sacando ausencias, horarios ocupados y horas ya pasadas (`src/lib/fechas.js`).
+
+## Configuración
+
+En `src/lib/fechas.js`:
+- `DIAS_A_FUTURO` (30): cuántos días hacia adelante se pueden reservar.
+- `HORAS_MIN_CANCELACION` (2): anticipación mínima para que el paciente cancele. Si se cambia, hay que actualizar también `duration.value(2, 'h')` en `firestore.rules`.
+
+## Estructura
+
+```
+src/
+  firebase.js            inicialización (auth, db)
+  context/               sesión + perfil del usuario (useAuth)
+  services/              acceso a Firestore: usuarios, medicos, turnos
+  lib/                   fechas/horarios y mensajes de error
+  components/            Layout, RutaProtegida, TablaTurnos, SelectorDia, EstadoTurno
+  pages/                 Inicio, Login, Registro, SacarTurno, MisTurnos, Perfil
+    medico/Agenda.jsx
+    admin/AdminMedicos.jsx, admin/AdminTurnos.jsx
+firestore.rules          reglas de seguridad
+```
+
+## Pendientes / ideas
+
+- Recordatorios por email o WhatsApp (requiere Cloud Functions).
+- Que el admin pueda reservar turnos en nombre de un paciente (turnos telefónicos).
+- Si se cambia la cuenta vinculada a un médico, los turnos ya existentes siguen asociados a la cuenta anterior.

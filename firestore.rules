@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para la app de turnos.
+// Roles (campo `rol` en usuarios/{uid}): "paciente" | "medico" | "admin".
+// Publicar con: firebase deploy --only firestore:rules
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logueado() {
+      return request.auth != null;
+    }
+
+    function ruta(coleccion, id) {
+      return /databases/$(database)/documents/$(coleccion)/$(id);
+    }
+
+    function miUsuario() {
+      return get(ruta('usuarios', request.auth.uid)).data;
+    }
+
+    function esAdmin() {
+      return logueado() && exists(ruta('usuarios', request.auth.uid)) && miUsuario().rol == 'admin';
+    }
+
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // ---------- Usuarios ----------
+    match /usuarios/{uid} {
+      allow read: if logueado() && (request.auth.uid == uid || esAdmin());
+
+      // Solo uno mismo, siempre como paciente y con DNI de 7-8 dígitos.
+      allow create: if logueado() && request.auth.uid == uid
+        && request.resource.data.rol == 'paciente'
+        && request.resource.data.dni is string
+        && request.resource.data.dni.matches('^[0-9]{7,8}$')
+        && getAfter(ruta('dnis', request.resource.data.dni)).data.uid == uid;
+
+      // El paciente edita sus datos, pero no su rol, DNI ni email. El admin, todo.
+      allow update: if esAdmin()
+        || (logueado() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rol', 'dni', 'email', 'creado']));
+
+      allow delete: if false;
+    }
+
+    // ---------- DNI único ----------
+    // dnis/{dni} -> { uid }. Como no se permite sobrescribir, un DNI solo puede registrarse una vez.
+    match /dnis/{dni} {
+      allow get: if logueado();
+      allow list: if false;
+      allow create: if logueado()
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(ruta('usuarios', request.auth.uid)).data.dni == dni;
+      allow update, delete: if esAdmin();
+    }
+
+    // ---------- Médicos ----------
+    // Lectura pública para mostrar la cartera de profesionales en el inicio.
+    match /medicos/{medicoId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // ---------- Horarios ocupados ----------
+    // ocupados/{medicoId_fecha_HHmm} -> { medicoId, fecha, hora, turnoId }. Sin datos personales.
+    match /ocupados/{horarioId} {
+      allow read: if logueado();
+
+      allow create: if logueado()
+        && horarioId == request.resource.data.medicoId + '_' + request.resource.data.fecha + '_'
+                        + request.resource.data.hora.replace(':', '')
+        && getAfter(ruta('turnos', request.resource.data.turnoId)).data.horarioId == horarioId
+        && getAfter(ruta('turnos', request.resource.data.turnoId)).data.pacienteId == request.auth.uid;
+
+      // Se libera al cancelar: lo puede hacer el paciente del turno, su médico o el admin.
+      allow delete: if logueado() && (
+        esAdmin()
+        || get(ruta('turnos', resource.data.turnoId)).data.pacienteId == request.auth.uid
+        || get(ruta('turnos', resource.data.turnoId)).data.medicoUid == request.auth.uid
+      );
+
+      allow update: if false;
+    }
+
+    // ---------- Turnos ----------
+    match /turnos/{turnoId} {
+      allow read: if logueado() && (
+        resource.data.pacienteId == request.auth.uid
+        || resource.data.medicoUid == request.auth.uid
+        || esAdmin()
+      );
+
+      allow create: if logueado()
+        && request.resource.data.pacienteId == request.auth.uid
+        && request.resource.data.estado == 'reservado'
+        && request.resource.data.inicio > request.time
+        && request.resource.data.pacienteDni == miUsuario().dni
+        && get(ruta('medicos', request.resource.data.medicoId)).data.activo == true
+        && request.resource.data.medicoUid == get(ruta('medicos', request.resource.data.medicoId)).data.get('uid', null)
+        && getAfter(ruta('ocupados', request.resource.data.horarioId)).data.turnoId == turnoId;
+
+      allow update: if logueado() && (
+        esAdmin()
+        // El médico marca atendido / ausente / cancelado en sus turnos no cancelados.
+        || (resource.data.medicoUid == request.auth.uid
+            && resource.data.estado != 'cancelado'
+            && request.resource.data.estado in ['atendido', 'ausente', 'cancelado']
+            && soloCambia(['estado', 'canceladoEn', 'canceladoPor']))
+        // El paciente solo cancela, con al menos 2 h de anticipación (ver HORAS_MIN_CANCELACION).
+        || (resource.data.pacienteId == request.auth.uid
+            && resource.data.estado == 'reservado'
+            && request.resource.data.estado == 'cancelado'
+            && resource.data.inicio > request.time + duration.value(2, 'h')
+            && soloCambia(['estado', 'canceladoEn', 'canceladoPor']))
+      );
+
+      allow delete: if esAdmin();
+    }
+  }
+}
