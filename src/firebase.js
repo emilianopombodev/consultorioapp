@@ -3,12 +3,12 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCwVnYxv5ffCIbeX2POPzarijjKg-Opm7I",
-  authDomain: "consultoriov1.firebaseapp.com",
-  projectId: "consultoriov1",
-  storageBucket: "consultoriov1.firebasestorage.app",
-  messagingSenderId: "644219292009",
-  appId: "1:644219292009:web:90e8e39b9b6dee98bc95f8",
+  apiKey: "AIzaSyBzeo9JohVj1OuSnadjer-9r14DQHwAEnM",
+  authDomain: "consultorioapp-1738.firebaseapp.com",
+  projectId: "consultorioapp-1738",
+  storageBucket: "consultorioapp-1738.firebasestorage.app",
+  messagingSenderId: "11756953762",
+  appId: "1:11756953762:web:350516966d8adb17a8b7fb",
 };
 
 export const app = initializeApp(firebaseConfig);
